@@ -1,0 +1,654 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VoiceType</title>
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #131320;
+    --surface-2: #1c1c2e;
+    --border: #2a2a40;
+    --text: #e8e8f0;
+    --text-dim: #6a6a80;
+    --accent: #ff3b5c;
+    --accent-hover: #e6334f;
+    --green: #2dd4a0;
+    --green-glow: rgba(45, 212, 160, 0.15);
+    --radius: 10px;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    font-family: 'Segoe UI', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    height: 100vh;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ── Title Bar ── */
+  .titlebar {
+    display: flex;
+    align-items: center;
+    padding: 8px 12px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    -webkit-app-region: drag;
+    gap: 10px;
+  }
+
+  .titlebar-logo {
+    width: 22px; height: 22px;
+    background: linear-gradient(135deg, var(--accent), #ff6b81);
+    border-radius: 6px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px;
+    flex-shrink: 0;
+  }
+
+  .titlebar-text {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.3px;
+    flex: 1;
+  }
+
+  .titlebar-btns {
+    display: flex; gap: 4px;
+    -webkit-app-region: no-drag;
+  }
+
+  .titlebar-btns button {
+    width: 28px; height: 28px;
+    border: none; border-radius: 6px;
+    background: transparent;
+    color: var(--text-dim);
+    font-size: 16px;
+    cursor: pointer;
+    display: flex; align-items: center; justify-content: center;
+    transition: all 0.15s;
+  }
+  .titlebar-btns button:hover { background: var(--surface-2); color: var(--text); }
+  .titlebar-btns .btn-close:hover { background: var(--accent); color: white; }
+
+  /* ── Status ── */
+  .status-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 10px 14px;
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .status-left {
+    display: flex; align-items: center; gap: 8px;
+  }
+
+  .status-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    background: var(--text-dim);
+    transition: all 0.3s;
+  }
+
+  .status-dot.recording {
+    background: var(--green);
+    box-shadow: 0 0 8px var(--green);
+    animation: pulse 1.5s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { transform: scale(1); opacity: 1; }
+    50% { transform: scale(1.4); opacity: 0.5; }
+  }
+
+  .status-text {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-weight: 500;
+  }
+
+  .status-text.active { color: var(--green); }
+
+  .shortcut-hint {
+    font-size: 11px;
+    color: var(--text-dim);
+    background: var(--surface-2);
+    padding: 3px 8px;
+    border-radius: 4px;
+    font-family: 'Consolas', monospace;
+  }
+
+  /* ── Controls ── */
+  .controls {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 14px;
+    flex-wrap: wrap;
+  }
+
+  .btn {
+    display: flex; align-items: center; gap: 6px;
+    padding: 8px 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 13px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.15s;
+    -webkit-app-region: no-drag;
+  }
+  .btn:hover { background: var(--surface-2); }
+
+  .btn-mic {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: white;
+    font-weight: 600;
+    min-width: 110px;
+    justify-content: center;
+  }
+  .btn-mic:hover { background: var(--accent-hover); }
+
+  .btn-mic.active {
+    background: transparent;
+    border-color: var(--green);
+    color: var(--green);
+    animation: glow-border 2s infinite;
+  }
+
+  @keyframes glow-border {
+    0%, 100% { box-shadow: 0 0 0 0 var(--green-glow); }
+    50% { box-shadow: 0 0 0 4px var(--green-glow); }
+  }
+
+  .btn-copy.copied { border-color: var(--green); color: var(--green); }
+
+  .lang-select {
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    outline: none;
+    -webkit-app-region: no-drag;
+  }
+  .lang-select:focus { border-color: var(--accent); }
+
+  .spacer { flex: 1; }
+
+  .word-count {
+    font-size: 12px;
+    color: var(--text-dim);
+    font-family: 'Consolas', monospace;
+  }
+
+  /* ── Live bar ── */
+  .live-bar {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin: 0 14px;
+    padding: 10px 12px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    min-height: 42px;
+    transition: all 0.3s;
+  }
+
+  .live-bar.active {
+    border-color: var(--accent);
+    background: rgba(255, 59, 92, 0.04);
+  }
+
+  .live-label {
+    font-size: 10px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    color: var(--text-dim);
+    white-space: nowrap;
+  }
+  .live-bar.active .live-label { color: var(--accent); }
+
+  .live-text {
+    font-size: 14px;
+    color: var(--text-dim);
+    font-style: italic;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    flex: 1;
+  }
+  .live-bar.active .live-text { color: var(--text); }
+
+  /* ── Text area ── */
+  .text-wrap {
+    flex: 1;
+    padding: 10px 14px 14px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+
+  .text-output {
+    flex: 1;
+    width: 100%;
+    padding: 14px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--surface);
+    color: var(--text);
+    font-family: 'Segoe UI', sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    resize: none;
+    outline: none;
+    transition: border-color 0.3s;
+    -webkit-app-region: no-drag;
+    user-select: text;
+  }
+
+  .text-output:focus { border-color: #3a3a50; }
+
+  .text-output.listening {
+    border-color: var(--green);
+    box-shadow: 0 0 0 2px var(--green-glow);
+  }
+
+  .text-output::placeholder { color: var(--text-dim); }
+
+  /* ── Options row ── */
+  .options {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 10px 14px;
+    border-top: 1px solid var(--border);
+    background: var(--surface);
+  }
+
+  .toggle-label {
+    display: flex; align-items: center; gap: 6px;
+    font-size: 12px;
+    color: var(--text-dim);
+    cursor: pointer;
+    -webkit-app-region: no-drag;
+  }
+
+  .toggle-label input { accent-color: var(--accent); cursor: pointer; }
+
+  /* ── Waveform ── */
+  .waveform {
+    display: flex;
+    align-items: center;
+    gap: 2px;
+    height: 20px;
+    opacity: 0;
+    transition: opacity 0.3s;
+  }
+  .waveform.active { opacity: 1; }
+
+  .wave-bar {
+    width: 3px;
+    background: var(--green);
+    border-radius: 2px;
+    height: 4px;
+    transition: height 0.1s;
+  }
+</style>
+</head>
+<body>
+
+<!-- Title Bar -->
+<div class="titlebar">
+  <div class="titlebar-logo">🎙</div>
+  <span class="titlebar-text">VoiceType</span>
+  <div class="titlebar-btns">
+    <button onclick="voicetype.minimize()" title="Minimizar">─</button>
+    <button class="btn-close" onclick="voicetype.close()" title="Cerrar">✕</button>
+  </div>
+</div>
+
+<!-- Status -->
+<div class="status-bar">
+  <div class="status-left">
+    <div class="status-dot" id="statusDot"></div>
+    <span class="status-text" id="statusText">Inactivo</span>
+  </div>
+  <div class="waveform" id="waveform"></div>
+  <span class="shortcut-hint">Ctrl+Shift+D</span>
+</div>
+
+<!-- Controls -->
+<div class="controls">
+  <button class="btn btn-mic" id="btnMic" onclick="toggleRecording()">
+    <span id="micIcon">🎙</span>
+    <span id="micLabel">Dictar</span>
+  </button>
+  <select class="lang-select" id="langSelect" onchange="changeLang()">
+    <option value="es-MX">🇲🇽 Español MX</option>
+    <option value="es-ES">🇪🇸 Español ES</option>
+    <option value="en-US">🇺🇸 English US</option>
+    <option value="en-GB">🇬🇧 English UK</option>
+    <option value="pt-BR">🇧🇷 Português</option>
+    <option value="fr-FR">🇫🇷 Français</option>
+    <option value="de-DE">🇩🇪 Deutsch</option>
+    <option value="it-IT">🇮🇹 Italiano</option>
+    <option value="ja-JP">🇯🇵 日本語</option>
+    <option value="zh-CN">🇨🇳 中文</option>
+  </select>
+  <button class="btn btn-copy" id="btnCopy" onclick="copyText()">📋 Copiar</button>
+  <button class="btn" onclick="clearText()">🗑 Limpiar</button>
+  <span class="spacer"></span>
+  <span class="word-count" id="wordCount">0 palabras</span>
+</div>
+
+<!-- Live preview -->
+<div class="live-bar" id="liveBar">
+  <span class="live-label">EN VIVO</span>
+  <span class="live-text" id="liveText">Esperando dictado...</span>
+</div>
+
+<!-- Text output -->
+<div class="text-wrap">
+  <textarea class="text-output" id="textOutput" placeholder="El texto dictado aparecerá aquí...&#10;&#10;Puedes editar el texto manualmente en cualquier momento.&#10;Presiona Ctrl+Shift+D para iniciar/detener desde cualquier app."></textarea>
+</div>
+
+<!-- Options -->
+<div class="options">
+  <label class="toggle-label">
+    <input type="checkbox" id="chkContinuous" checked>
+    Continuo
+  </label>
+  <label class="toggle-label">
+    <input type="checkbox" id="chkAutoCopy">
+    Auto-copiar
+  </label>
+  <label class="toggle-label">
+    <input type="checkbox" id="chkPunctuation" checked>
+    Puntuación por voz
+  </label>
+  <label class="toggle-label">
+    <input type="checkbox" id="chkAlwaysTop" checked onchange="voicetype.toggleAlwaysOnTop(this.checked)">
+    Siempre encima
+  </label>
+</div>
+
+<script>
+  // ── Web Speech API ──
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+
+  if (!SpeechRecognition) {
+    document.getElementById('textOutput').value = '❌ ERROR: Web Speech API no disponible.\nEsta app requiere un navegador basado en Chromium.';
+  }
+
+  let recognition = null;
+  let isRecording = false;
+  let fullText = '';
+  let interimText = '';
+
+  // UI elements
+  const btnMic = document.getElementById('btnMic');
+  const micIcon = document.getElementById('micIcon');
+  const micLabel = document.getElementById('micLabel');
+  const statusDot = document.getElementById('statusDot');
+  const statusText = document.getElementById('statusText');
+  const liveBar = document.getElementById('liveBar');
+  const liveText = document.getElementById('liveText');
+  const textOutput = document.getElementById('textOutput');
+  const wordCount = document.getElementById('wordCount');
+  const waveform = document.getElementById('waveform');
+
+  // Crear barras del waveform
+  for (let i = 0; i < 12; i++) {
+    const bar = document.createElement('div');
+    bar.className = 'wave-bar';
+    waveform.appendChild(bar);
+  }
+
+  // Mapa de puntuación por voz
+  const punctuationMap = {
+    'punto': '.',
+    'coma': ',',
+    'signo de interrogación': '?',
+    'interrogación': '?',
+    'signo de exclamación': '!',
+    'exclamación': '!',
+    'dos puntos': ':',
+    'punto y coma': ';',
+    'puntos suspensivos': '...',
+    'abrir paréntesis': '(',
+    'cerrar paréntesis': ')',
+    'nueva línea': '\n',
+    'nuevo párrafo': '\n\n',
+    'enter': '\n',
+    'salto de línea': '\n',
+    // English
+    'period': '.',
+    'comma': ',',
+    'question mark': '?',
+    'exclamation mark': '!',
+    'colon': ':',
+    'semicolon': ';',
+    'new line': '\n',
+    'new paragraph': '\n\n',
+  };
+
+  function applyPunctuation(text) {
+    if (!document.getElementById('chkPunctuation').checked) return text;
+    let result = text;
+    for (const [word, symbol] of Object.entries(punctuationMap)) {
+      const regex = new RegExp(`\\b${word}\\b`, 'gi');
+      result = result.replace(regex, symbol);
+    }
+    return result;
+  }
+
+  function initRecognition() {
+    recognition = new SpeechRecognition();
+    recognition.lang = document.getElementById('langSelect').value;
+    recognition.continuous = true;
+    recognition.interimResults = true;
+    recognition.maxAlternatives = 1;
+
+    recognition.onstart = () => {
+      isRecording = true;
+      updateUI(true);
+    };
+
+    recognition.onresult = (event) => {
+      let interim = '';
+      let finalTranscript = '';
+
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) {
+          finalTranscript += transcript;
+        } else {
+          interim += transcript;
+        }
+      }
+
+      if (finalTranscript) {
+        const processed = applyPunctuation(finalTranscript);
+        const separator = fullText && !fullText.endsWith('\n') ? ' ' : '';
+        fullText += separator + processed;
+        textOutput.value = fullText;
+        updateWordCount();
+
+        if (document.getElementById('chkAutoCopy').checked) {
+          voicetype.copyToClipboard(fullText);
+        }
+      }
+
+      interimText = interim;
+      liveText.textContent = interim || 'Escuchando...';
+
+      // Animar waveform
+      animateWaveform();
+    };
+
+    recognition.onerror = (event) => {
+      console.error('Speech error:', event.error);
+      if (event.error === 'no-speech') {
+        // Reiniciar si no detecta voz
+        if (isRecording) {
+          try { recognition.stop(); } catch(e) {}
+          setTimeout(() => {
+            if (isRecording) {
+              try { recognition.start(); } catch(e) {}
+            }
+          }, 100);
+        }
+        return;
+      }
+      if (event.error === 'aborted') return;
+      statusText.textContent = `Error: ${event.error}`;
+    };
+
+    recognition.onend = () => {
+      // Reiniciar automáticamente si modo continuo
+      if (isRecording && document.getElementById('chkContinuous').checked) {
+        setTimeout(() => {
+          if (isRecording) {
+            try {
+              recognition.start();
+            } catch(e) {
+              isRecording = false;
+              updateUI(false);
+            }
+          }
+        }, 150);
+      } else {
+        isRecording = false;
+        updateUI(false);
+      }
+    };
+  }
+
+  function toggleRecording() {
+    if (isRecording) {
+      stopRecording();
+    } else {
+      startRecording();
+    }
+  }
+
+  function startRecording() {
+    initRecognition();
+    try {
+      recognition.start();
+      // Guardar texto actual del textarea por si el usuario editó manualmente
+      fullText = textOutput.value;
+    } catch (e) {
+      console.error('Error starting:', e);
+    }
+  }
+
+  function stopRecording() {
+    isRecording = false;
+    if (recognition) {
+      try { recognition.stop(); } catch(e) {}
+    }
+    updateUI(false);
+  }
+
+  function updateUI(recording) {
+    btnMic.classList.toggle('active', recording);
+    micIcon.textContent = recording ? '⏹' : '🎙';
+    micLabel.textContent = recording ? 'Detener' : 'Dictar';
+    statusDot.classList.toggle('recording', recording);
+    statusText.classList.toggle('active', recording);
+    statusText.textContent = recording ? 'Grabando...' : 'Inactivo';
+    textOutput.classList.toggle('listening', recording);
+    liveBar.classList.toggle('active', recording);
+    waveform.classList.toggle('active', recording);
+
+    if (!recording) {
+      liveText.textContent = 'Esperando dictado...';
+      // Reset waveform
+      document.querySelectorAll('.wave-bar').forEach(b => b.style.height = '4px');
+    }
+  }
+
+  function animateWaveform() {
+    document.querySelectorAll('.wave-bar').forEach(bar => {
+      const h = Math.random() * 16 + 4;
+      bar.style.height = h + 'px';
+    });
+  }
+
+  function changeLang() {
+    const wasRecording = isRecording;
+    if (wasRecording) stopRecording();
+    setTimeout(() => {
+      if (wasRecording) startRecording();
+    }, 200);
+  }
+
+  function copyText() {
+    const text = textOutput.value;
+    if (!text) return;
+    voicetype.copyToClipboard(text);
+    const btn = document.getElementById('btnCopy');
+    btn.classList.add('copied');
+    btn.innerHTML = '✅ Copiado';
+    setTimeout(() => {
+      btn.classList.remove('copied');
+      btn.innerHTML = '📋 Copiar';
+    }, 2000);
+  }
+
+  function clearText() {
+    fullText = '';
+    textOutput.value = '';
+    updateWordCount();
+  }
+
+  function updateWordCount() {
+    const text = textOutput.value.trim();
+    const count = text ? text.split(/\s+/).length : 0;
+    wordCount.textContent = `${count} palabra${count !== 1 ? 's' : ''}`;
+  }
+
+  // Sincronizar edición manual
+  textOutput.addEventListener('input', () => {
+    fullText = textOutput.value;
+    updateWordCount();
+  });
+
+  // Escuchar atajo global desde main process
+  if (window.voicetype) {
+    voicetype.onToggleRecording(() => toggleRecording());
+  }
+
+  // Auto-scroll al final cuando hay texto nuevo
+  const observer = new MutationObserver(() => {
+    textOutput.scrollTop = textOutput.scrollHeight;
+  });
+
+  // Scroll automático cuando cambia el valor
+  setInterval(() => {
+    if (isRecording) {
+      textOutput.scrollTop = textOutput.scrollHeight;
+    }
+  }, 500);
+</script>
+</body>
+</html>

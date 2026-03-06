@@ -1,0 +1,34 @@
+{
+  "name": "voicetype",
+  "version": "1.0.0",
+  "description": "Dictado por voz en tiempo real para Windows usando Web Speech API",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build": "electron-builder --win portable",
+    "build-installer": "electron-builder --win nsis"
+  },
+  "author": "Cristian",
+  "license": "MIT",
+  "devDependencies": {
+    "electron": "^28.1.0",
+    "electron-builder": "^24.9.1"
+  },
+  "build": {
+    "appId": "com.cristian.voicetype",
+    "productName": "VoiceType",
+    "win": {
+      "target": ["portable", "nsis"],
+      "icon": "icon.ico"
+    },
+    "nsis": {
+      "oneClick": true,
+      "allowToChangeInstallationDirectory": false
+    },
+    "files": [
+      "main.js",
+      "index.html",
+      "preload.js"
+    ]
+  }
+}
